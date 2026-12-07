@@ -2,19 +2,22 @@ import { Component, inject, input, signal } from '@angular/core';
 import { toSignal, toObservable } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatButtonModule } from '@angular/material/button';
 import { CarService } from '../services/car.service';
 import { Car } from '../models/car.model';
 import { LoadState, withLoadState } from '../../../shared/load-state';
 
 @Component({
   selector: 'app-car-details',
-  imports: [RouterLink],
+  imports: [RouterLink, MatButtonModule],
   templateUrl: './car-details.html',
   styleUrl: './car-details.scss',
 })
 export class CarDetails {
   private carService = inject(CarService);
   private router = inject(Router);
+  private snackBar = inject(MatSnackBar);
 
   readonly id = input.required<string>();
 
@@ -32,20 +35,25 @@ export class CarDetails {
   );
 
   readonly deleting = signal(false);
-  readonly deleteError = signal<string | null>(null);
 
   deleteCar(car: Car): void {
     if (!confirm(`Delete ${car.make} ${car.model}?`)) return;
 
     this.deleting.set(true);
-    this.deleteError.set(null);
 
     this.carService.deleteCar(car._id).subscribe({
       next: () => this.router.navigate(['/cars']),
       error: (err: Error) => {
-        this.deleteError.set(err.message);
         this.deleting.set(false);
+        this.openErrorSnackBar(err.message);
       },
+    });
+  }
+
+  private openErrorSnackBar(message: string): void {
+    this.snackBar.open(message, 'Dismiss', {
+      duration: 15000,
+      panelClass: ['error-snackbar']
     });
   }
 }

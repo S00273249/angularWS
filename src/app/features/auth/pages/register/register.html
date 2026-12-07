@@ -1,0 +1,42 @@
+<h1>Registration Form</h1>
+
+<form [formGroup]="registrationForm" (ngSubmit)="onSubmit()" class="register-form">
+  <mat-form-field appearance="fill">
+    <mat-label>Name</mat-label>
+    <input matInput formControlName="name" autocomplete="name">
+    @if (registrationForm.controls.name.hasError('required')) {
+      <mat-error>Name is required</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="fill">
+    <mat-label>Email</mat-label>
+    <input matInput formControlName="email" type="email" autocomplete="email">
+    @if (registrationForm.controls.email.hasError('required')) {
+      <mat-error>Email is required</mat-error>
+    } @else if (registrationForm.controls.email.hasError('email')) {
+      <mat-error>Enter a valid email address</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="fill">
+    <mat-label>Password</mat-label>
+    <input matInput formControlName="password" type="password" autocomplete="new-password">
+    @if (registrationForm.controls.password.hasError('required')) {
+      <mat-error>Password is required</mat-error>
+    } @else if (registrationForm.controls.password.hasError('minlength')) {
+      <mat-error>Password must be at least 6 characters long</mat-error>
+    }
+  </mat-form-field>
+
+  @if (errorMessage(); as message) {
+    <p role="alert">{{ message }}</p>
+  }
+
+  <div class="button-group">
+    <button matButton="filled" type="submit" [disabled]="registrationForm.invalid || saving()">
+      {{ saving() ? 'Registering...' : 'Register' }}
+    </button>
+    <a matButton routerLink="/">Cancel</a>
+  </div>
+</form>

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Car, CreateCarDto, UpdateCarDto } from '../models/car.model';
+import { environment } from '../../../../environments/environment';
 
 @Injectable({
   providedIn: 'root'
@@ -9,7 +10,7 @@ import { Car, CreateCarDto, UpdateCarDto } from '../models/car.model';
 export class CarService {
   private http = inject(HttpClient);
 
-  private apiUrl = 'http://localhost:3000/api/v1/cars';
+  private apiUrl = `${environment.apiUri}/cars`;
 
   // The backend requires this header.
   private headers = new HttpHeaders({

@@ -1,13 +1,22 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { CarList } from './features/cars/pages/car-list/car-list';
+import { Component, inject, Injectable, signal } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { AuthCustomService } from './core/auth/authCustom';
+import { MatButtonModule } from '@angular/material/button';
+
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.scss',
+  imports: [RouterOutlet, RouterLink, MatButtonModule],
   templateUrl: './app.html',
+  styleUrl: './app.scss'
 })
+
+@Injectable({
+  providedIn: 'root',
+})
+
 export class App {
-  protected readonly title = signal('angularWS');
+  protected readonly title = signal('AngularWorksheets2026');
+
+  protected auth = inject(AuthCustomService);
 }
