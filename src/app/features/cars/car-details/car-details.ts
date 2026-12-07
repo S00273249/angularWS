@@ -7,6 +7,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { CarService } from '../services/car.service';
 import { Car } from '../models/car.model';
 import { LoadState, withLoadState } from '../../../shared/load-state';
+import { AuthCustomService } from '../../../core/auth/authCustom';
 
 @Component({
   selector: 'app-car-details',
@@ -18,6 +19,9 @@ export class CarDetails {
   private carService = inject(CarService);
   private router = inject(Router);
   private snackBar = inject(MatSnackBar);
+  private authService = inject(AuthCustomService);
+
+  readonly isAuthenticated = this.authService.isAuthenticated;
 
   readonly id = input.required<string>();
 

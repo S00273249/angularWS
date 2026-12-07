@@ -15,6 +15,8 @@
     <p>Year: {{ s.data.year }}</p>
   }
 
-  <a matButton="filled" [routerLink]="['/cars', s.data._id, 'edit']">Edit</a>
-  <button matButton="outlined" (click)="deleteCar(s.data)" [disabled]="deleting()">Delete</button>
+  @if (isAuthenticated()) {
+    <a matButton="filled" [routerLink]="['/cars', s.data._id, 'edit']">Edit</a>
+    <button matButton="outlined" (click)="deleteCar(s.data)" [disabled]="deleting()">Delete</button>
+  }
 }
