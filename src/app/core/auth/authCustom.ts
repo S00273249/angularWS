@@ -3,11 +3,19 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { LoginUserDto, RegisterUserDto, User } from '../models/user';
 import { Router } from '@angular/router';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, finalize, map, shareReplay, tap } from 'rxjs';
 
 interface AuthResponse {
   token: string;
-  user: User;
+}
+
+// What the API puts inside the JWT payload
+interface TokenPayload {
+  sub: string;
+  email: string;
+  name: string;
+  iat: number;
+  exp: number;
 }
 
 @Injectable({
@@ -16,7 +24,7 @@ interface AuthResponse {
 
 export class AuthCustomService {
 
-private readonly apiUrl = `${environment.apiUri}/auth`
+  private readonly apiUrl = `${environment.apiUri}/auth`;
 
   private http = inject(HttpClient);
   private router = inject(Router);
@@ -29,7 +37,8 @@ private readonly apiUrl = `${environment.apiUri}/auth`
   readonly currentUser = this._currentUser.asReadonly();
   readonly isAuthenticated = computed(() => this._token() !== null);
 
-  private expiryTimer?: ReturnType<typeof setTimeout>;
+  private refreshTimer?: ReturnType<typeof setTimeout>;
+  private refreshInProgress$?: Observable<string>;
 
   get token(): string | null {
     return this._token();
@@ -39,34 +48,73 @@ private readonly apiUrl = `${environment.apiUri}/auth`
     return this.http.post<User>(`${this.apiUrl}/register`, user);
   }
 
-  login(userCredentials: LoginUserDto): Observable<User> {
+  private decodeToken(token: string): TokenPayload {
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64)) as TokenPayload;
+  }
+
+  private scheduleRefresh(payload: TokenPayload): void {
+    const msLeft = payload.exp * 1000 - Date.now();
+    const refreshIn = Math.max(msLeft - 30_000, 0); // 30 seconds early
+
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => {
+      this.refresh().subscribe({ error: () => this.logout() });
+    }, refreshIn);
+  }
+
+  private setSession(res: AuthResponse): void {
+    this._token.set(res.token);
+
+    const payload = this.decodeToken(res.token);
+
+    this._currentUser.set({
+      _id: payload.sub,
+      name: payload.name,
+      email: payload.email
+    });
+
+    this.scheduleRefresh(payload);
+  }
+
+  private clearSession(): void {
+    clearTimeout(this.refreshTimer);
+    this._token.set(null);
+    this._currentUser.set(null);
+  }
+
+  login(userCredentials: LoginUserDto): Observable<void> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/login`,  userCredentials )
+      .post<AuthResponse>(`${this.apiUrl}/login`, userCredentials, { withCredentials: true })
       .pipe(
-        tap(res => {
-          this._token.set(res.token);
-          this._currentUser.set(res.user);
-          this.startExpiryTimer(res.token);
-        }),
-        map(res => res.user)
+        tap(res => this.setSession(res)),
+        map(res => undefined)
       );
   }
 
   logout(): void {
-    clearTimeout(this.expiryTimer);
-    this._token.set(null);
-    this._currentUser.set(null);
+    this.http
+      .post(`${this.apiUrl}/logout`, {}, { withCredentials: true })
+      .subscribe({ error: () => { } });
+
+    this.clearSession();
     this.router.navigate(['/login']);
   }
 
-  private startExpiryTimer(token: string): void {
-    // the payload is readable by anyone: never put secrets in it
-    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(atob(base64));
-    const msLeft = payload.exp * 1000 - Date.now();
+  // Swap the refresh-token cookie for a new access token.
+  // Returns the new access token so the interceptor can retry the failed request.
+  refresh(): Observable<string> {
+    if (!this.refreshInProgress$) {
+      this.refreshInProgress$ = this.http
+        .post<AuthResponse>(`${this.apiUrl}/refresh`, {}, { withCredentials: true })
+        .pipe(
+          tap(res => this.setSession(res)),
+          map(res => res.token),
+          finalize(() => (this.refreshInProgress$ = undefined)),
+          shareReplay(1)
+        );
+    }
 
-    clearTimeout(this.expiryTimer);
-    this.expiryTimer = setTimeout(() => this.logout(), msLeft);
+    return this.refreshInProgress$;
   }
-
 }
